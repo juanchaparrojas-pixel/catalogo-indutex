@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indutex - Catálogo</title>
+    <script>
+        document.write('<scr' + 'ipt src="https:/' + '/cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></scr' + 'ipt>');
+    </script>
+    <style>
+        :root { --bg-color: #ffffff; --text-main: #1a1a1a; --text-muted: #666666; --border-color: #e5e7eb; --primary-dark: #1f2937; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding-bottom: 80px; }
+        .banner { width: 100%; height: 200px; background: linear-gradient(135deg, #1f2937 0%, #4b5563 100%); background-size: cover; background-position: center; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        .store-header { display: flex; align-items: flex-end; margin-top: -40px; margin-bottom: 12px; gap: 16px; }
+        .store-logo { width: 90px; height: 90px; background: #fff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; border: 1px solid var(--border-color); overflow: hidden; }
+        .store-logo img { width: 100%; height: 100%; object-fit: cover; }
+        .store-title { font-size: 26px; font-weight: 700; padding-bottom: 8px; }
+        .store-hours { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+        .search-bar { width: 100%; position: relative; margin-bottom: 20px; }
+        .search-bar input { width: 100%; padding: 14px 20px 14px 44px; border: 1px solid var(--border-color); border-radius: 12px; font-size: 15px; outline: none; }
+        .search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .categories { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 24px; }
+        .cat-btn { padding: 8px 18px; border-radius: 20px; border: 1px solid var(--border-color); background: #fff; color: var(--text-main); font-size: 14px; cursor: pointer; white-space: nowrap; }
+        .cat-btn.active { background: var(--primary-dark); color: #fff; border-color: var(--primary-dark); }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .product-card { border: 1px solid var(--border-color); border-radius: 14px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+        .product-img { width: 100%; height: 280px; object-fit: cover; background: #f9fafb; }
+        .product-info { padding: 14px; display: flex; flex-direction: column; flex-grow: 1; justify-content: space-between; }
+        .product-name { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+        .product-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+        .product-price { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+        .btn-order { display: block; width: 100%; text-align: center; background: var(--primary-dark); color: #fff; text-decoration: none; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+        .float-chat { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; background: var(--primary-dark); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.25); text-decoration: none; font-size: 24px; }
+    </style>
+</head>
+<body>
+
+    <div class="banner" id="storeBanner"></div>
+
+    <div class="container">
+        <div class="store-header">
+            <div class="store-logo" id="storeLogo">INDUTEX</div>
+            <h1 class="store-title">Indutex</h1>
+        </div>
+        <p class="store-hours">Atendemos de 08:00 a 20:00 hs lunes a sábado.</p>
+
+        <div class="search-bar">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Buscar en el catálogo..." onkeyup="filtrarProductos()">
+        </div>
+
+        <div class="categories">
+            <button class="cat-btn active" onclick="filtrarCategoria('Todas', this)">Todas</button>
+            <button class="cat-btn" onclick="filtrarCategoria('Damas', this)">Damas</button>
+            <button class="cat-btn" onclick="filtrarCategoria('Caballeros', this)">Caballeros</button>
+            <button class="cat-btn" onclick="filtrarCategoria('Niños', this)">Niños</button>
+        </div>
+
+        <div class="products-grid" id="productsGrid">
+            <p style="color:#666;">Cargando catálogo...</p>
+        </div>
+    </div>
+
+    <a href="#" id="floatWa" target="_blank" class="float-chat" title="Contactar por WhatsApp">💬</a>
+
+    <script>
+        const NUMERO_WHATSAPP = "595981000000"; // Cambia por tu número de WhatsApp
+        const SUPABASE_URL = "https:/" + "/otbpsnopeljgxzahczmf.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_kS9-d7f3Qskj2iA_pVLbEQ_XVuHWYqv";
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const LINK_WA_BASE = "https:/" + "/wa.me/" + NUMERO_WHATSAPP;
+        document.getElementById('floatWa').href = LINK_WA_BASE;
+
+        let productos = [];
+        let categoriaActual = 'Todas';
+
+        async function cargarTodo() {
+            const { data: config } = await db.from('configuracion').select('*');
+            if (config) {
+                config.forEach(item => {
+                    if (item.clave === 'banner' && item.valor) {
+                        document.getElementById('storeBanner').style.backgroundImage = `url('${item.valor}')`;
+                    }
+                    if (item.clave === 'logo' && item.valor) {
+                        document.getElementById('storeLogo').innerHTML = `<img src="${item.valor}" alt="Logo Indutex">`;
+                    }
+                });
+            }
+
+            const { data: prods } = await db.from('productos').select('*').order('id', { ascending: false });
+            productos = prods || [];
+            renderizarProductos(productos);
+        }
+
+        function renderizarProductos(lista) {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = '';
+
+            if (lista.length === 0) {
+                grid.innerHTML = '<p style="color:#666;">No se encontraron productos.</p>';
+                return;
+            }
+
+            lista.forEach(prod => {
+                const mensaje = encodeURIComponent("Hola! Me interesa este producto del catálogo: *" + prod.nombre + "* (" + prod.precio + ")");
+                const linkWa = LINK_WA_BASE + "?text=" + mensaje;
+
+                grid.innerHTML += `
+                    <div class="product-card">
+                        <img src="${prod.imagen}" alt="${prod.nombre}" class="product-img">
+                        <div class="product-info">
+                            <div>
+                                <div class="product-name">${prod.nombre}</div>
+                                <div class="product-desc">${prod.descripcion || ''}</div>
+                            </div>
+                            <div>
+                                <div class="product-price">${prod.precio}</div>
+                                <a href="${linkWa}" target="_blank" class="btn-order">Consultar / Pedir</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function filtrarCategoria(categoria, boton) {
+            categoriaActual = categoria;
+            document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+            boton.classList.add('active');
+            filtrarProductos();
+        }
+
+        function filtrarProductos() {
+            const texto = document.getElementById('searchInput').value.toLowerCase();
+            const filtrados = productos.filter(p => {
+                const coincideCat = (categoriaActual === 'Todas' || p.categoria === categoriaActual);
+                const coincideTexto = p.nombre.toLowerCase().includes(texto) || (p.descripcion && p.descripcion.toLowerCase().includes(texto));
+                return coincideCat && coincideTexto;
+            });
+            renderizarProductos(filtrados);
+        }
+
+        cargarTodo();
+    </script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Indutex</title>
+    <script>
+        document.write('<scr' + 'ipt src="https:/' + '/cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></scr' + 'ipt>');
+    </script>
+    <style>
+        body { font-family: -apple-system, sans-serif; background: #f9fafb; margin: 0; padding: 20px; color: #1f2937; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; }
+        input, select { width: 100%; padding: 10px; margin: 8px 0 14px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; }
+        .btn { background: #1f2937; color: white; padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; }
+        .btn-sec { background: #4b5563; }
+        .item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; gap: 12px; }
+        .item img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+        .btn-del { background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .login-wrap { display: flex; justify-content: center; align-items: center; height: 80vh; }
+        .login-box { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 340px; }
+    </style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap">
+    <div class="login-box">
+        <h2 style="margin-top:0;">Administrar Indutex</h2>
+        <input type="password" id="passInput" placeholder="Ingresa tu clave">
+        <button type="button" onclick="iniciarSesion()" class="btn">Entrar</button>
+    </div>
+</div>
+
+<div id="adminView" class="container" style="display:none;">
+    <div class="header">
+        <h2>Panel Indutex</h2>
+        <div>
+            <a href="index.html" target="_blank" style="margin-right:15px; color:#2563eb;">Ver Catálogo</a>
+            <a href="#" onclick="cerrarSesion()" style="color:#ef4444;">Salir</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Personalizar Banner y Logo</h3>
+        <label>Imagen del Banner superior (horizontal)</label>
+        <input type="file" id="file_banner" accept="image/*">
+
+        <label>Imagen del Logo (cuadrado)</label>
+        <input type="file" id="file_logo" accept="image/*">
+
+        <button type="button" id="btn_diseno" onclick="guardarDiseno()" class="btn btn-sec">Guardar Banner / Logo</button>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Subir Nuevo Producto</h3>
+        <label>Nombre del producto</label>
+        <input type="text" id="prod_nombre" placeholder="Ej: Remera básica algodón">
+
+        <label>Descripción / Talles</label>
+        <input type="text" id="prod_desc" placeholder="Ej: 100% Algodón - Talles P al XXL">
+
+        <label>Precio (con moneda)</label>
+        <input type="text" id="prod_precio" placeholder="Ej: 45.000 Gs.">
+
+        <label>Categoría</label>
+        <select id="prod_cat">
+            <option value="Damas">Damas</option>
+            <option value="Caballeros">Caballeros</option>
+            <option value="Niños">Niños</option>
+        </select>
+
+        <label>Foto del producto</label>
+        <input type="file" id="file_prod" accept="image/*">
+
+        <button type="button" id="btn_prod" onclick="publicarProducto()" class="btn">Publicar Producto</button>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Productos Activos (<span id="countProd">0</span>)</h3>
+        <div id="listaAdmin"></div>
+    </div>
+</div>
+
+<script>
+const CLAVE_ADMIN = "admin1234"; // Cambia esto por tu clave secreta
+const SUPABASE_URL = "https:/" + "/otbpsnopeljgxzahczmf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_kS9-d7f3Qskj2iA_pVLbEQ_XVuHWYqv";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+if (sessionStorage.getItem('indutex_auth') === '1') {
+    mostrarPanel();
+}
+
+function iniciarSesion() {
+    if (document.getElementById('passInput').value === CLAVE_ADMIN) {
+        sessionStorage.setItem('indutex_auth', '1');
+        mostrarPanel();
+    } else {
+        alert("Clave incorrecta");
+    }
+}
+
+function cerrarSesion() {
+    sessionStorage.removeItem('indutex_auth');
+    location.reload();
+}
+
+function mostrarPanel() {
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('adminView').style.display = 'block';
+    cargarListaAdmin();
+}
+
+async function subirArchivoStorage(file, nombreArchivo) {
+    const { error } = await db.storage.from('imagenes').upload(nombreArchivo, file, { upsert: true });
+    if (error) throw error;
+    const { data } = db.storage.from('imagenes').getPublicUrl(nombreArchivo);
+    return data.publicUrl + "?v=" + Date.now();
+}
+
+async function guardarDiseno() {
+    const fBanner = document.getElementById('file_banner').files.item(0);
+    const fLogo = document.getElementById('file_logo').files.item(0);
+    if (!fBanner && !fLogo) {
+        alert("Selecciona al menos una imagen.");
+        return;
+    }
+    const btn = document.getElementById('btn_diseno');
+    btn.disabled = true;
+    btn.textContent = "Subiendo a la nube...";
+
+    try {
+        if (fBanner) {
+            const urlBanner = await subirArchivoStorage(fBanner, "banner_tienda.jpg");
+            await db.from('configuracion').upsert({ clave: 'banner', valor: urlBanner });
+        }
+        if (fLogo) {
+            const urlLogo = await subirArchivoStorage(fLogo, "logo_tienda.jpg");
+            await db.from('configuracion').upsert({ clave: 'logo', valor: urlLogo });
+        }
+        alert("Banner y/o Logo actualizados!");
+        document.getElementById('file_banner').value = "";
+        document.getElementById('file_logo').value = "";
+    } catch (e) {
+        alert("Error al subir: " + e.message);
+    }
+    btn.disabled = false;
+    btn.textContent = "Guardar Banner / Logo";
+}
+
+async function publicarProducto() {
+    const nombre = document.getElementById('prod_nombre').value.trim();
+    const desc = document.getElementById('prod_desc').value.trim();
+    const precio = document.getElementById('prod_precio').value.trim();
+    const cat = document.getElementById('prod_cat').value;
+    const fProd = document.getElementById('file_prod').files.item(0);
+
+    if (!nombre || !precio || !fProd) {
+        alert("Completa nombre, precio y selecciona una foto.");
+        return;
+    }
+    const btn = document.getElementById('btn_prod');
+    btn.disabled = true;
+    btn.textContent = "Publicando producto...";
+
+    try {
+        const nombreUnico = Date.now() + "_prod.jpg";
+        const urlImagen = await subirArchivoStorage(fProd, nombreUnico);
+        const { error } = await db.from('productos').insert([{
+            nombre: nombre,
+            descripcion: desc,
+            precio: precio,
+            categoria: cat,
+            imagen: urlImagen
+        }]);
+        if (error) throw error;
+
+        alert("Producto publicado!");
+        document.getElementById('prod_nombre').value = "";
+        document.getElementById('prod_desc').value = "";
+        document.getElementById('prod_precio').value = "";
+        document.getElementById('file_prod').value = "";
+        cargarListaAdmin();
+    } catch (e) {
+        alert("Error: " + e.message);
+    }
+    btn.disabled = false;
+    btn.textContent = "Publicar Producto";
+}
+
+async function cargarListaAdmin() {
+    const { data } = await db.from('productos').select('*').order('id', { ascending: false });
+    const lista = data || [];
+    document.getElementById('countProd').textContent = lista.length;
+    const contenedor = document.getElementById('listaAdmin');
+    contenedor.innerHTML = '';
+
+    lista.forEach(p => {
+        contenedor.innerHTML += `
+            <div class="item">
+                <img src="${p.imagen}" alt="">
+                <div style="flex-grow:1;">
+                    <strong>${p.nombre}</strong><br>
+                    <small style="color:#666;">${p.categoria} • ${p.precio}</small>
+                </div>
+                <button class="btn-del" onclick="eliminarProducto(${p.id})">Eliminar</button>
+            </div>
+        `;
+    });
+}
+
+async function eliminarProducto(id) {
+    if (!confirm("¿Eliminar este producto?")) return;
+    await db.from('productos').delete().eq('id', id);
+    cargarListaAdmin();
+}
+</script>
+</body>
+</html>
+
